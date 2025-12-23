@@ -3,20 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>符文战场 - 简约收卡工具</title>
+    <title>符文战场收卡/出卡生成图工具</title>
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
     <style>
         :root {
             --gold: #c89b3c;
-            --white: #ffffff;
-            --bg: #000000; /* 纯黑背景 */
-            --card-bg: #1a1c20;
+            --blue: #00ccff;
             --danger: #ff4655;
+            --card-bg: #1a1c20;
         }
 
         body {
-            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-            background-color: #121212;
+            font-family: "PingFang SC", sans-serif;
+            background-color: #000;
             color: white;
             margin: 0;
             display: flex;
@@ -24,227 +23,231 @@
             align-items: center;
         }
 
-        /* 顶部操作面板 */
+        /* --- 操作面板 --- */
         #admin-panel {
             background: #1e2328;
             border-bottom: 2px solid var(--gold);
-            padding: 15px;
+            padding: 20px;
             width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
             position: sticky;
             top: 0;
-            z-index: 1000;
+            z-index: 10000;
         }
 
-        .controls { display: flex; gap: 12px; align-items: center; }
-
-        input[type="number"] {
-            background: #000;
-            border: 1px solid var(--gold);
-            color: white;
-            padding: 8px;
-            border-radius: 4px;
-            width: 80px;
+        .tabs { display: flex; gap: 10px; margin-bottom: 15px; }
+        .tab-btn {
+            padding: 10px 30px; cursor: pointer; border-radius: 4px;
+            border: 1px solid #444; background: #000; color: #888; font-weight: bold;
         }
+        .tab-btn.active[data-type="buy"] { background: var(--gold); color: #000; border-color: var(--gold); }
+        .tab-btn.active[data-type="sell"] { background: var(--blue); color: #000; border-color: var(--blue); }
 
-        button {
-            padding: 8px 16px;
-            cursor: pointer;
-            border-radius: 4px;
-            font-weight: bold;
-            border: 1px solid var(--gold);
-        }
+        .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+        input { background: #000; border: 1px solid #444; color: white; padding: 10px; border-radius: 4px; width: 80px; }
+        .add-btn { background: transparent; color: var(--gold); border: 1px solid var(--gold); padding: 10px 20px; cursor: pointer; font-weight: bold; }
+        .export-btn { background: #fff; color: #000; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; }
 
-        .add-btn { background: transparent; color: var(--gold); }
-        .export-btn { background: var(--gold); color: black; }
-
-        /* 画布区域 - 导出图主体 */
+        /* --- 画布区域 --- */
         #export-area {
-            background: var(--bg); /* 纯黑色背景 */
-            width: 900px;
-            padding: 40px;
-            margin: 20px 0;
-            border: 1px solid #333; /* 仅网页端可见的细边框 */
+            background: #000;
+            padding: 50px;
+            display: flex;
+            gap: 40px;
+            min-height: 500px;
         }
 
-        .header { text-align: center; margin-bottom: 40px; }
-        .header h1 {
-            font-size: 60px;
-            margin: 0;
-            letter-spacing: 10px;
-            color: var(--gold); /* 纯金色文字，无渐变 */
-            font-weight: 900;
-        }
+        .section { flex: 1; min-width: 400px; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { font-size: 50px; letter-spacing: 10px; margin: 0; }
+        .buy-h { color: var(--gold); }
+        .sell-h { color: var(--blue); }
 
-        /* 卡牌网格 */
-        .card-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 30px;
-        }
+        .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; }
 
-        .card-item {
+        /* --- 卡牌容器 --- */
+        .card {
             background: var(--card-bg);
             border: 1px solid #333;
+            border-radius: 12px;
             padding: 12px;
-            position: relative;
+            position: relative; /* 必须是 relative */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
         }
 
-        .card-img {
-            width: 100%;
-            height: 380px;
-            object-fit: cover;
-            border: 1px solid #444;
-        }
-
-        .delete-btn {
+        /* 强制显示的删除按钮 */
+        .del-btn {
             position: absolute;
             top: -10px;
             right: -10px;
-            width: 26px;
-            height: 26px;
-            background: var(--danger);
-            color: white;
+            width: 30px;
+            height: 30px;
+            background-color: var(--danger) !important;
+            color: white !important;
+            border: 2px solid white;
             border-radius: 50%;
-            display: flex;
+            display: flex !important; /* 强制显示 */
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            border: 2px solid var(--bg);
-            z-index: 10;
-        }
-
-        /* 信息文字 */
-        .info-box { margin-top: 12px; text-align: center; }
-        .price-tag {
-            color: #fff; /* 价格白色 */
-            font-size: 34px;
-            font-weight: bold;
-            display: block;
-            outline: none;
-        }
-        .price-tag::before { content: "￥"; font-size: 20px; color: var(--gold); }
-
-        .count-tag {
-            color: #aaa;
+            z-index: 9999;
             font-size: 16px;
-            margin-top: 4px;
-            display: block;
-            outline: none;
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(0,0,0,0.8);
         }
 
-        .no-export { display: none !important; }
-        .tip { font-size: 12px; color: #888; margin-top: 8px; }
+        .card-img { width: 100%; height: 320px; object-fit: cover; border-radius: 8px; background: #000; }
+        
+        .info { margin-top: 15px; text-align: center; }
+        .price { font-size: 34px; font-weight: 900; display: block; }
+        .buy-p { color: var(--gold); }
+        .sell-p { color: var(--blue); }
+        .price::before { content: "¥"; font-size: 18px; margin-right: 2px; }
+        
+        .count { color: #888; font-size: 16px; margin-top: 5px; display: block; }
+
+        .hidden { display: none !important; }
+        .tip { font-size: 12px; color: #555; margin-top: 5px; }
     </style>
 </head>
 <body>
 
     <div id="admin-panel">
-        <div class="controls">
-            <input type="number" id="cardPrice" placeholder="单价">
-            <input type="number" id="cardCount" placeholder="数量">
-            <input type="file" id="cardImage" accept="image/*" style="width: 150px; font-size: 12px;">
-            <button class="add-btn" onclick="addNewCard()">添加卡牌</button>
-            <button class="export-btn" onclick="exportImage()">📸 导出图片</button>
+        <div class="tabs">
+            <button class="tab-btn active" data-type="buy" onclick="switchMode('buy')">收卡</button>
+            <button class="tab-btn" data-type="sell" onclick="switchMode('sell')">出卡</button>
         </div>
-        <div class="tip">支持 <b>Ctrl+V</b> 粘贴图片 | 点击文字实时编辑</div>
+        <div class="controls">
+            <input type="number" id="pIn" placeholder="价格">
+            <input type="number" id="cIn" placeholder="张数">
+            <input type="file" id="fIn" accept="image/*">
+            <button class="add-btn" onclick="addItem()">添加</button>
+            <button class="export-btn" onclick="exportImg()">导出</button>
+        </div>
+        <div class="tip">粘贴图片后点添加 | 价格可直接点击修改</div>
     </div>
 
     <div id="export-area">
-        <div class="header">
-            <h1>收卡</h1>
+        <div id="buy-sec" class="section">
+            <div class="header"><h1 class="buy-h">收卡</h1></div>
+            <div id="buy-grid" class="grid"></div>
         </div>
-        <div class="card-grid" id="grid"></div>
+        <div id="sell-sec" class="section">
+            <div class="header"><h1 class="sell-h">出卡</h1></div>
+            <div id="sell-grid" class="grid"></div>
+        </div>
     </div>
 
     <script>
-        let currentImageData = null;
+        let mode = 'buy';
+        let clipImg = null;
 
-        // 粘贴图片支持
-        document.addEventListener('paste', (e) => {
-            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
-            for (let item of items) {
-                if (item.type.indexOf('image/') !== -1) {
-                    const reader = new FileReader();
-                    reader.onload = (event) => { currentImageData = event.target.result; alert('图片已粘贴成功！'); };
-                    reader.readAsDataURL(item.getAsFile());
-                }
+        // 初始化
+        window.onload = () => {
+            ['buy', 'sell'].forEach(m => {
+                const data = JSON.parse(localStorage.getItem(`rune_v5_${m}`) || '[]');
+                data.forEach(item => render(item, m));
+            });
+            checkSections();
+        };
+
+        function switchMode(m) {
+            mode = m;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.type === m));
+        }
+
+        // 监听粘贴
+        document.addEventListener('paste', e => {
+            const file = e.clipboardData.files[0];
+            if (file) {
+                const r = new FileReader();
+                r.onload = ev => { clipImg = ev.target.result; alert('图片已就绪'); };
+                r.readAsDataURL(file);
             }
         });
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const saved = JSON.parse(localStorage.getItem('rune_cards_clean') || '[]');
-            saved.forEach(renderCard);
-        });
+        function addItem() {
+            const p = document.getElementById('pIn').value;
+            const c = document.getElementById('cIn').value;
+            const file = document.getElementById('fIn').files[0];
 
-        function addNewCard() {
-            const price = document.getElementById('cardPrice').value;
-            const count = document.getElementById('cardCount').value;
-            const fileInput = document.getElementById('cardImage');
+            if(!p || !c) return alert("请填价格数量");
 
-            if (!price || !count) { alert("请填价格和数量"); return; }
+            const save = (img) => {
+                const item = { id: Date.now(), p, c, img };
+                const data = JSON.parse(localStorage.getItem(`rune_v5_${mode}`) || '[]');
+                data.push(item);
+                localStorage.setItem(`rune_v5_${mode}`, JSON.stringify(data));
+                render(item, mode);
+                checkSections();
+                // reset
+                document.getElementById('pIn').value = '';
+                document.getElementById('cIn').value = '';
+                clipImg = null;
+            };
 
-            const imgData = currentImageData || (fileInput.files[0] ? null : alert('请粘贴或选择图片'));
-            if (imgData) {
-                saveAndRender(price, count, imgData);
-            } else if (fileInput.files[0]) {
-                const reader = new FileReader();
-                reader.onload = (e) => saveAndRender(price, count, e.target.result);
-                reader.readAsDataURL(fileInput.files[0]);
-            }
+            if(clipImg) save(clipImg);
+            else if(file) {
+                const r = new FileReader();
+                r.onload = e => save(e.target.result);
+                r.readAsDataURL(file);
+            } else alert("请传图");
         }
 
-        function saveAndRender(price, count, img) {
-            const card = { id: Date.now(), price, count, image: img };
-            const cards = JSON.parse(localStorage.getItem('rune_cards_clean') || '[]');
-            cards.push(card);
-            localStorage.setItem('rune_cards_clean', JSON.stringify(cards));
-            renderCard(card);
-            // 清空
-            document.getElementById('cardPrice').value = '';
-            document.getElementById('cardCount').value = '';
-            currentImageData = null;
-        }
-
-        function renderCard(card) {
-            const grid = document.getElementById('grid');
+        function render(item, m) {
+            const container = document.getElementById(`${m}-grid`);
             const div = document.createElement('div');
-            div.className = 'card-item';
+            div.className = 'card';
+            div.id = `item-${item.id}`;
             div.innerHTML = `
-                <div class="delete-btn no-export" onclick="removeCard(${card.id}, this)">✕</div>
-                <img src="${card.image}" class="card-img">
-                <div class="info-box">
-                    <span class="price-tag" contenteditable="true" onblur="updateCard(${card.id}, 'price', this.innerText)">${card.price}</span>
-                    <span class="count-tag" contenteditable="true" onblur="updateCard(${card.id}, 'count', this.innerText)">收 ${card.count} 张</span>
+                <div class="del-btn" onclick="removeItem('${m}', ${item.id})">✕</div>
+                <img src="${item.img}" class="card-img">
+                <div class="info">
+                    <span class="price ${m}-p" contenteditable="true" onblur="edit('${m}', ${item.id}, 'p', this.innerText)">${item.p}</span>
+                    <span class="count" contenteditable="true" onblur="edit('${m}', ${item.id}, 'c', this.innerText)">${m==='buy'?'收':'出'} ${item.c} 张</span>
                 </div>
             `;
-            grid.appendChild(div);
+            container.appendChild(div);
         }
 
-        function removeCard(id, btn) {
-            let cards = JSON.parse(localStorage.getItem('rune_cards_clean') || '[]');
-            localStorage.setItem('rune_cards_clean', JSON.stringify(cards.filter(c => c.id !== id)));
-            btn.parentElement.remove();
+        function removeItem(m, id) {
+            if(!confirm("确定删除?")) return;
+            let data = JSON.parse(localStorage.getItem(`rune_v5_${m}`) || '[]');
+            data = data.filter(i => i.id !== id);
+            localStorage.setItem(`rune_v5_${m}`, JSON.stringify(data));
+            document.getElementById(`item-${id}`).remove();
+            checkSections();
         }
 
-        function updateCard(id, field, value) {
-            let cards = JSON.parse(localStorage.getItem('rune_cards_clean') || '[]');
-            let index = cards.findIndex(c => c.id === id);
-            if (index !== -1) {
-                cards[index][field] = value.replace(/[^0-9]/g, '');
-                localStorage.setItem('rune_cards_clean', JSON.stringify(cards));
+        function edit(m, id, key, val) {
+            let data = JSON.parse(localStorage.getItem(`rune_v5_${m}`) || '[]');
+            const idx = data.findIndex(i => i.id === id);
+            if(idx > -1) {
+                data[idx][key] = val.replace(/[^0-9]/g, '');
+                localStorage.setItem(`rune_v5_${m}`, JSON.stringify(data));
             }
         }
 
-        function exportImage() {
+        function checkSections() {
+            document.getElementById('buy-sec').classList.toggle('hidden', document.getElementById('buy-grid').children.length === 0);
+            document.getElementById('sell-sec').classList.toggle('hidden', document.getElementById('sell-grid').children.length === 0);
+        }
+
+        function exportImg() {
             const area = document.getElementById('export-area');
-            html2canvas(area, { backgroundColor: "#000000", scale: 2 }).then(canvas => {
-                const link = document.createElement('a');
-                link.download = `收卡_${new Date().getTime()}.png`;
-                link.href = canvas.toDataURL("image/png");
-                link.click();
+            // 导出时暂时给 body 加个类，或者利用 html2canvas 的 ignore
+            html2canvas(area, {
+                backgroundColor: "#000",
+                scale: 2,
+                useCORS: true,
+                ignoreElements: (el) => el.classList.contains('del-btn') // 明确忽略删除按钮
+            }).then(canvas => {
+                const a = document.createElement('a');
+                a.download = `交易板_${Date.now()}.png`;
+                a.href = canvas.toDataURL();
+                a.click();
             });
         }
     </script>
